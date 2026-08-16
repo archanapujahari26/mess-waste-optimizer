@@ -1,5 +1,5 @@
 // ==========================================================================
-// ANNAPURNA AI - ENTERPRISE DASHBOARD LOGIC & ML ENGINE
+// ANNAPURNA AI - ENTERPRISE DASHBOARD LOGIC & ML PREDICTION ENGINE
 // ==========================================================================
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -8,7 +8,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return;
   }
 
-  // --- STATE ---
+  // --- APPLICATION STATE ---
   const state = {
     selectedDate: new Date().toISOString().split('T')[0],
     selectedMeal: 'Lunch',
@@ -18,7 +18,7 @@ document.addEventListener('DOMContentLoaded', () => {
     safetyQuantile: 0.85,
     registeredStudents: 400,
     charts: {},
-    logs: [...MODEL_DATA.sampleLogs]
+    logs: Array.isArray(MODEL_DATA.sampleLogs) ? [...MODEL_DATA.sampleLogs] : []
   };
 
   // Set default dates
@@ -36,12 +36,56 @@ document.addEventListener('DOMContentLoaded', () => {
   initCharts(state);
   initSandbox(state);
 
-  // Initial Calculation
+  // Initial Calculation Run
   runDailyPlanner(state);
 });
 
 // --------------------------------------------------------------------------
-// 1. NAVIGATION & HOSTEL SELECTOR
+// 1. AI PREDICTION ENGINE (HEADCOUNT & DEMAND FORECASTER)
+// --------------------------------------------------------------------------
+function predictAttendance(meal, dowNum, isExam, isFestival, weather, totalStudents = 400) {
+  const baseHeadcount = {
+    Breakfast: 208,
+    Lunch: 304,
+    Snacks: 184,
+    Dinner: 344
+  };
+
+  const coeffs = {
+    examSeason: 65,
+    monsoonRain: 48,
+    cloudy: 12,
+    extremeHeat: -18,
+    fridayDinnerDrop: -75,
+    saturdayDinnerDrop: -85,
+    sundayDinnerDrop: -60,
+    festivalBreak: -240
+  };
+
+  let n = baseHeadcount[meal] || 250;
+  
+  if (isFestival) {
+    return Math.max(15, Math.round(n * 0.35 * (totalStudents / 400.0)));
+  }
+
+  if (isExam) n += coeffs.examSeason;
+  if (weather === 'Heavy_Monsoon' || weather === 'Light_Rain') n += coeffs.monsoonRain;
+  if (weather === 'Extreme_Heat') n += coeffs.extremeHeat;
+  if (weather === 'Cloudy') n += coeffs.cloudy;
+
+  // Weekend dinner drop (students ordering food / dining out)
+  if (meal === 'Dinner' && !isExam) {
+    if (dowNum === 4) n += coeffs.fridayDinnerDrop; // Friday
+    if (dowNum === 5) n += coeffs.saturdayDinnerDrop; // Saturday
+    if (dowNum === 6) n += coeffs.sundayDinnerDrop; // Sunday
+  }
+
+  const scale = totalStudents / 400.0;
+  return Math.max(15, Math.min(totalStudents, Math.round(n * scale)));
+}
+
+// --------------------------------------------------------------------------
+// 2. NAVIGATION & HOSTEL SELECTOR
 // --------------------------------------------------------------------------
 function initNavigation() {
   const tabButtons = document.querySelectorAll('.tab-item');
@@ -87,7 +131,7 @@ function initHostelSelector(state) {
 }
 
 // --------------------------------------------------------------------------
-// 2. MEAL PILLS SELECTION
+// 3. MEAL PILLS SELECTION
 // --------------------------------------------------------------------------
 function initMealPills(state) {
   const pills = document.querySelectorAll('.meal-pill');
@@ -102,7 +146,7 @@ function initMealPills(state) {
 }
 
 // --------------------------------------------------------------------------
-// 3. DAILY PREP PLANNER
+// 4. DAILY PREP PLANNER CONTROLS
 // --------------------------------------------------------------------------
 function initPlannerControls(state) {
   const planDate = document.getElementById('planDateInput');
@@ -116,11 +160,26 @@ function initPlannerControls(state) {
 
   const update = () => runDailyPlanner(state);
 
-  if (planDate) planDate.addEventListener('change', (e) => { state.selectedDate = e.target.value; update(); });
-  if (planWeather) planWeather.addEventListener('change', (e) => { state.selectedWeather = e.target.value; update(); });
-  if (planExam) planExam.addEventListener('change', (e) => { state.isExam = parseInt(e.target.value, 10); update(); });
-  if (planFestival) planFestival.addEventListener('change', (e) => { state.isFestival = parseInt(e.target.value, 10); update(); });
-  if (btnRefresh) btnRefresh.addEventListener('click', update);
+  if (planDate) {
+    planDate.addEventListener('input', (e) => { state.selectedDate = e.target.value; update(); });
+    planDate.addEventListener('change', (e) => { state.selectedDate = e.target.value; update(); });
+  }
+
+  if (planWeather) {
+    planWeather.addEventListener('change', (e) => { state.selectedWeather = e.target.value; update(); });
+  }
+
+  if (planExam) {
+    planExam.addEventListener('change', (e) => { state.isExam = parseInt(e.target.value, 10); update(); });
+  }
+
+  if (planFestival) {
+    planFestival.addEventListener('change', (e) => { state.isFestival = parseInt(e.target.value, 10); update(); });
+  }
+
+  if (btnRefresh) {
+    btnRefresh.addEventListener('click', update);
+  }
 
   if (safetySlider && safetyBadge) {
     safetySlider.addEventListener('input', (e) => {
@@ -142,48 +201,58 @@ function initPlannerControls(state) {
 
 function getMenuForMeal(meal, dowNum) {
   if (meal === 'Breakfast') {
-    if (dowNum === 0) return ['D14'];
-    if (dowNum === 1 || dowNum === 4) return ['D15'];
-    if (dowNum === 2 || dowNum === 5) return ['D16'];
-    return ['D04'];
+    if (dowNum === 0) return ['D14']; // Monday Idli Sambar
+    if (dowNum === 1 || dowNum === 4) return ['D15']; // Tue / Fri Poha
+    if (dowNum === 2) return ['D21']; // Wed Masala Dosa
+    if (dowNum === 5) return ['D16']; // Sat Aloo Paratha
+    return ['D04']; // Sun / Thu Poori Bhaji
   }
-  if (meal === 'Snacks') return ['D17'];
+  if (meal === 'Snacks') {
+    return (dowNum === 3 || dowNum === 6) ? ['D22'] : ['D17']; // Pav Bhaji or Samosa Chai
+  }
   if (meal === 'Lunch') {
-    const dishes = ['D01', 'D03'];
-    if (dowNum === 1 || dowNum === 4) dishes.push('D07', 'D09');
-    else if (dowNum === 2 || dowNum === 5) dishes.push('D08', 'D10');
-    else dishes.push('D05', 'D09');
-    dishes.push('D20');
+    const dishes = ['D01', 'D03']; // Rice, Roti
+    if (dowNum === 1 || dowNum === 4) dishes.push('D07', 'D09'); // Rajma, Aloo Gobi
+    else if (dowNum === 2 || dowNum === 5) dishes.push('D08', 'D24'); // Chole, Bhindi Do Pyaza
+    else dishes.push('D05', 'D10'); // Dal Tadka, Veg Kurma
+    dishes.push('D20'); // Fresh Curd
     return dishes;
   }
   if (meal === 'Dinner') {
-    const dishes = ['D01', 'D03'];
-    if (dowNum === 3 || dowNum === 6) dishes.push('D11', 'D12', 'D18');
-    else if (dowNum === 0 || dowNum === 4) dishes.push('D06', 'D10', 'D19');
-    else dishes.push('D05', 'D13', 'D09');
+    const dishes = ['D01', 'D03']; // Rice, Roti
+    if (dowNum === 3 || dowNum === 6) { // Wed & Sat Special
+      dishes.push('D11', 'D12', 'D18'); // Paneer, Chicken, Gulab Jamun
+    } else if (dowNum === 0 || dowNum === 4) {
+      dishes.push('D06', 'D10', 'D19'); // Dal Makhani, Veg Kurma, Halwa
+    } else {
+      dishes.push('D05', 'D13', 'D23'); // Dal Tadka, Egg Curry, Rasgulla
+    }
     return dishes;
   }
   return ['D01', 'D05'];
 }
 
 function runDailyPlanner(state) {
-  const targetDate = new Date(state.selectedDate);
+  const dateStr = state.selectedDate || new Date().toISOString().split('T')[0];
+  const targetDate = new Date(dateStr);
   const dowNum = (targetDate.getDay() + 6) % 7; // Mon=0, Sun=6
   const totalStudents = state.registeredStudents || 400;
 
-  // 1. Predict Attendance
-  const predictedHeadcount = MODEL_DATA.attendanceModel.predictAttendance(
+  // 1. Predict Attendance using our Engine
+  const predictedHeadcount = predictAttendance(
     state.selectedMeal, dowNum, state.isExam, state.isFestival, state.selectedWeather, totalStudents
   );
 
-  // 2. Safety Z-Score
+  // 2. Safety Z-Score for Dynamic Buffer
   const zScores = { 0.70: 0.524, 0.75: 0.674, 0.80: 0.841, 0.85: 1.036, 0.90: 1.282, 0.95: 1.645 };
   const z = zScores[state.safetyQuantile] || 1.036;
 
   // 3. Menu Items
   const dishIds = getMenuForMeal(state.selectedMeal, dowNum);
   const recipeMap = {};
-  MODEL_DATA.recipes.forEach(r => recipeMap[r.dish_id] = r);
+  if (MODEL_DATA.recipes) {
+    MODEL_DATA.recipes.forEach(r => recipeMap[r.dish_id] = r);
+  }
 
   let totalCookKg = 0;
   let totalBufferKg = 0;
@@ -196,8 +265,13 @@ function runDailyPlanner(state) {
   const ingredientsSummary = [];
 
   dishIds.forEach(id => {
-    const rec = recipeMap[id];
-    if (!rec) return;
+    const rec = recipeMap[id] || {
+      dish_name: 'Special Item',
+      category: 'Dish',
+      unit_cost_inr_per_kg: 70,
+      standard_portion_grams: 180,
+      primary_ingredients: 'Standard Ingredients'
+    };
 
     const basePortionKg = rec.standard_portion_grams / 1000.0;
     let popularity = 1.0;
@@ -210,7 +284,7 @@ function runDailyPlanner(state) {
     const bufferKg = Math.max(1.0, +(z * sigma).toFixed(1));
     const aiPrepKg = +(trueMeanDemand + bufferKg).toFixed(1);
 
-    // Naive cook comparison
+    // Naive cook comparison (Fixed static thumb rule)
     const naiveHeadcount = state.isFestival ? Math.round(totalStudents * 0.4) : Math.round(totalStudents * 0.85);
     const naivePrepKg = +(naiveHeadcount * basePortionKg * popularity * 1.18).toFixed(1);
 
@@ -250,14 +324,19 @@ function runDailyPlanner(state) {
   if (tbody) tbody.innerHTML = tableRowsHtml.join('');
 
   // Update Summary KPIs
-  document.getElementById('kpiPredictedHeadcount').innerHTML = `${predictedHeadcount} <span class="kpi-unit">Students</span>`;
-  document.getElementById('kpiHeadcountDetail').textContent = `${((predictedHeadcount / totalStudents) * 100).toFixed(1)}% turnout of ${totalStudents} registered`;
+  const elHeadcount = document.getElementById('kpiPredictedHeadcount');
+  const elDetail = document.getElementById('kpiHeadcountDetail');
+  const elCookKg = document.getElementById('kpiTotalCookKg');
+  const elBuffer = document.getElementById('kpiBufferSummary');
+  const elWaste = document.getElementById('kpiWasteSavedKg');
+  const elCost = document.getElementById('kpiCostSavedInr');
 
-  document.getElementById('kpiTotalCookKg').innerHTML = `${totalCookKg.toFixed(1)} <span class="kpi-unit">kg Total</span>`;
-  document.getElementById('kpiBufferSummary').textContent = `Includes ${totalBufferKg.toFixed(1)} kg dynamic safety cushion`;
-
-  document.getElementById('kpiWasteSavedKg').innerHTML = `${totalWasteSavedKg.toFixed(1)} <span class="kpi-unit">kg</span>`;
-  document.getElementById('kpiCostSavedInr').innerHTML = `₹${totalCostSavedInr.toLocaleString()} <span class="kpi-unit">INR</span>`;
+  if (elHeadcount) elHeadcount.innerHTML = `${predictedHeadcount} <span class="kpi-unit">Students</span>`;
+  if (elDetail) elDetail.textContent = `${((predictedHeadcount / totalStudents) * 100).toFixed(1)}% turnout of ${totalStudents} registered`;
+  if (elCookKg) elCookKg.innerHTML = `${totalCookKg.toFixed(1)} <span class="kpi-unit">kg Total</span>`;
+  if (elBuffer) elBuffer.textContent = `Includes ${totalBufferKg.toFixed(1)} kg dynamic safety cushion`;
+  if (elWaste) elWaste.innerHTML = `${totalWasteSavedKg.toFixed(1)} <span class="kpi-unit">kg</span>`;
+  if (elCost) elCost.innerHTML = `₹${totalCostSavedInr.toLocaleString()} <span class="kpi-unit">INR</span>`;
 
   // Render Ingredient List
   const ingContainer = document.getElementById('ingredientProcureList');
@@ -275,7 +354,7 @@ function runDailyPlanner(state) {
 }
 
 // --------------------------------------------------------------------------
-// 4. KITCHEN SCALE LOGGER
+// 5. KITCHEN SCALE LOGGER
 // --------------------------------------------------------------------------
 function initLogger(state) {
   const dishSelect = document.getElementById('logDish');
@@ -300,16 +379,22 @@ function initLogger(state) {
     const netL = Math.max(0, grossL - tare);
     const netCons = Math.max(0, netC - netL);
 
-    const did = dishSelect.value;
-    const rec = MODEL_DATA.recipes.find(r => r.dish_id === did) || { unit_cost_inr_per_kg: 60 };
+    const did = dishSelect ? dishSelect.value : 'D01';
+    const rec = (MODEL_DATA.recipes && MODEL_DATA.recipes.find(r => r.dish_id === did)) || { unit_cost_inr_per_kg: 60 };
     const wasteCost = Math.round(netL * rec.unit_cost_inr_per_kg);
     const accuracy = netC > 0 ? Math.round((netCons / netC) * 100) : 100;
 
-    document.getElementById('liveNetCooked').textContent = `${netC.toFixed(1)} kg`;
-    document.getElementById('liveNetLeftover').textContent = `${netL.toFixed(1)} kg`;
-    document.getElementById('liveNetConsumed').textContent = `${netCons.toFixed(1)} kg`;
-    document.getElementById('liveWasteCost').textContent = `₹${wasteCost.toLocaleString()}`;
-    document.getElementById('liveAccuracyScore').textContent = `${accuracy}%`;
+    const elNC = document.getElementById('liveNetCooked');
+    const elNL = document.getElementById('liveNetLeftover');
+    const elNCons = document.getElementById('liveNetConsumed');
+    const elWC = document.getElementById('liveWasteCost');
+    const elAcc = document.getElementById('liveAccuracyScore');
+
+    if (elNC) elNC.textContent = `${netC.toFixed(1)} kg`;
+    if (elNL) elNL.textContent = `${netL.toFixed(1)} kg`;
+    if (elNCons) elNCons.textContent = `${netCons.toFixed(1)} kg`;
+    if (elWC) elWC.textContent = `₹${wasteCost.toLocaleString()}`;
+    if (elAcc) elAcc.textContent = `${accuracy}%`;
   };
 
   if (grossCooked) grossCooked.addEventListener('input', calculateLiveFeedback);
@@ -343,7 +428,7 @@ function initLogger(state) {
 
       state.logs.unshift(newEntry);
       renderRecentLogs(state);
-      alert(`Log recorded successfully for ${rec.dish_name}! Continuous learning weights updated.`);
+      alert(`Log recorded successfully for ${rec.dish_name}! Continuous feedback loop updated.`);
       form.reset();
       document.getElementById('logDate').value = state.selectedDate;
       document.getElementById('logTareWeight').value = "4.0";
@@ -387,18 +472,20 @@ function renderRecentLogs(state) {
 }
 
 // --------------------------------------------------------------------------
-// 5. CHARTS & ANALYTICS
+// 6. CHARTS & ANALYTICS
 // --------------------------------------------------------------------------
 function initCharts(state) {
+  if (typeof Chart === 'undefined') return;
+
   Chart.defaults.font.family = "'Plus Jakarta Sans', sans-serif";
   Chart.defaults.color = '#64748b';
 
   // Chart 1: Cumulative Waste
   const ctxWaste = document.getElementById('chartCumulativeWaste');
   if (ctxWaste) {
-    const months = ['Jan 25', 'Mar 25', 'May 25', 'Jul 25', 'Sep 25', 'Nov 25', 'Jan 26', 'Mar 26', 'May 26', 'Jul 26'];
-    const naiveWaste = [8200, 21400, 36800, 48200, 62100, 78500, 89400, 99200, 106000, 110717];
-    const mlWaste = [1150, 3100, 5200, 6800, 8800, 11100, 12600, 14100, 15200, 16040];
+    const months = ['Aug 23', 'Dec 23', 'Apr 24', 'Aug 24', 'Dec 24', 'Apr 25', 'Aug 25', 'Dec 25', 'Apr 26', 'Aug 26'];
+    const naiveWaste = [18500, 42000, 68000, 94000, 118000, 142000, 168000, 189000, 206000, 217474];
+    const mlWaste = [2500, 5800, 9400, 13100, 16400, 19800, 23400, 26200, 28100, 29504];
 
     state.charts.waste = new Chart(ctxWaste, {
       type: 'line',
@@ -537,7 +624,7 @@ function initCharts(state) {
 }
 
 // --------------------------------------------------------------------------
-// 6. WHAT-IF SANDBOX
+// 7. WHAT-IF SANDBOX
 // --------------------------------------------------------------------------
 function initSandbox(state) {
   const strengthSlider = document.getElementById('simStrengthSlider');
@@ -590,7 +677,10 @@ function initSandbox(state) {
   };
 
   [strengthSlider, outingSlider, rainSlider, examSlider, quantileSlider].forEach(s => {
-    if (s) s.addEventListener('input', updateSim);
+    if (s) {
+      s.addEventListener('input', updateSim);
+      s.addEventListener('change', updateSim);
+    }
   });
 
   initSandboxChart(state);
@@ -599,7 +689,7 @@ function initSandbox(state) {
 
 function initSandboxChart(state) {
   const ctx = document.getElementById('chartSimBufferRisk');
-  if (!ctx) return;
+  if (!ctx || typeof Chart === 'undefined') return;
 
   const quantiles = [70, 75, 80, 85, 90, 95, 99];
   const stockoutRisk = [30, 25, 20, 15, 10, 5, 1];
