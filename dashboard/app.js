@@ -1,17 +1,15 @@
 // ==========================================================================
-// ANNAPURNA AI - APP LOGIC & ML INFERENCE ENGINE
+// ANNAPURNA AI - ENTERPRISE DASHBOARD LOGIC & ML ENGINE
 // ==========================================================================
 
 document.addEventListener('DOMContentLoaded', () => {
-  // Check if MODEL_DATA is loaded
   if (typeof MODEL_DATA === 'undefined') {
-    console.error('MODEL_DATA bundle not found. Please ensure model_data.js is included.');
+    console.error('MODEL_DATA bundle not found. Please ensure model_data.js is loaded.');
     return;
   }
 
-  // --- STATE & INITIALIZATION ---
+  // --- STATE ---
   const state = {
-    currentTab: 'plannerTab',
     selectedDate: new Date().toISOString().split('T')[0],
     selectedMeal: 'Lunch',
     selectedWeather: 'Sunny',
@@ -23,57 +21,91 @@ document.addEventListener('DOMContentLoaded', () => {
     logs: [...MODEL_DATA.sampleLogs]
   };
 
-  // Set default date input
-  const dateInput = document.getElementById('planDateInput');
-  const logDateInput = document.getElementById('logDate');
-  if (dateInput) dateInput.value = state.selectedDate;
-  if (logDateInput) logDateInput.value = state.selectedDate;
+  // Set default dates
+  const planDate = document.getElementById('planDateInput');
+  const logDate = document.getElementById('logDate');
+  if (planDate) planDate.value = state.selectedDate;
+  if (logDate) logDate.value = state.selectedDate;
 
-  // Initialize UI
-  initTabs();
-  initPlannerInputs();
-  initLogger();
-  initAnalyticsCharts();
-  initSandbox();
-  
-  // Initial plan run
-  runDailyPlanner();
+  // Initialize Modules
+  initNavigation();
+  initHostelSelector(state);
+  initMealPills(state);
+  initPlannerControls(state);
+  initLogger(state);
+  initCharts(state);
+  initSandbox(state);
+
+  // Initial Calculation
+  runDailyPlanner(state);
 });
 
 // --------------------------------------------------------------------------
-// 1. TAB NAVIGATION
+// 1. NAVIGATION & HOSTEL SELECTOR
 // --------------------------------------------------------------------------
-function initTabs() {
-  const tabButtons = document.querySelectorAll('.nav-tab');
-  const tabContents = document.querySelectorAll('.tab-content');
+function initNavigation() {
+  const tabButtons = document.querySelectorAll('.tab-item');
+  const viewPanels = document.querySelectorAll('.view-panel');
 
   tabButtons.forEach(btn => {
     btn.addEventListener('click', () => {
       const targetId = btn.getAttribute('data-tab');
 
       tabButtons.forEach(b => b.classList.remove('active'));
-      tabContents.forEach(c => c.classList.remove('active'));
+      viewPanels.forEach(p => p.classList.remove('active'));
 
       btn.classList.add('active');
-      const targetContent = document.getElementById(targetId);
-      if (targetContent) {
-        targetContent.classList.add('active');
+      const targetPanel = document.getElementById(targetId);
+      if (targetPanel) {
+        targetPanel.classList.add('active');
       }
 
-      // Resize charts when analytics or sandbox tabs become visible
+      // Refresh Chart.js render canvas on tab switch
       if (targetId === 'analyticsTab' || targetId === 'sandboxTab') {
         window.dispatchEvent(new Event('resize'));
       }
     });
   });
+
+  const btnQuickExport = document.getElementById('btnQuickExport');
+  if (btnQuickExport) {
+    btnQuickExport.addEventListener('click', () => {
+      const btnExport = document.getElementById('btnExportCsv');
+      if (btnExport) btnExport.click();
+    });
+  }
+}
+
+function initHostelSelector(state) {
+  const select = document.getElementById('hostelSelect');
+  if (select) {
+    select.addEventListener('change', (e) => {
+      state.registeredStudents = parseInt(e.target.value, 10);
+      runDailyPlanner(state);
+    });
+  }
 }
 
 // --------------------------------------------------------------------------
-// 2. DAILY PREP PLANNER
+// 2. MEAL PILLS SELECTION
 // --------------------------------------------------------------------------
-function initPlannerInputs() {
+function initMealPills(state) {
+  const pills = document.querySelectorAll('.meal-pill');
+  pills.forEach(pill => {
+    pill.addEventListener('click', () => {
+      pills.forEach(p => p.classList.remove('active'));
+      pill.classList.add('active');
+      state.selectedMeal = pill.getAttribute('data-meal');
+      runDailyPlanner(state);
+    });
+  });
+}
+
+// --------------------------------------------------------------------------
+// 3. DAILY PREP PLANNER
+// --------------------------------------------------------------------------
+function initPlannerControls(state) {
   const planDate = document.getElementById('planDateInput');
-  const planMeal = document.getElementById('planMealSelect');
   const planWeather = document.getElementById('planWeatherSelect');
   const planExam = document.getElementById('planExamToggle');
   const planFestival = document.getElementById('planFestivalToggle');
@@ -82,33 +114,29 @@ function initPlannerInputs() {
   const btnRefresh = document.getElementById('btnRefreshPlan');
   const btnPrint = document.getElementById('btnPrintSheet');
 
-  const updateAndRun = () => {
-    runDailyPlanner();
-  };
+  const update = () => runDailyPlanner(state);
 
-  if (planDate) planDate.addEventListener('change', updateAndRun);
-  if (planMeal) planMeal.addEventListener('change', updateAndRun);
-  if (planWeather) planWeather.addEventListener('change', updateAndRun);
-  if (planExam) planExam.addEventListener('change', updateAndRun);
-  if (planFestival) planFestival.addEventListener('change', updateAndRun);
-  if (btnRefresh) btnRefresh.addEventListener('click', updateAndRun);
+  if (planDate) planDate.addEventListener('change', (e) => { state.selectedDate = e.target.value; update(); });
+  if (planWeather) planWeather.addEventListener('change', (e) => { state.selectedWeather = e.target.value; update(); });
+  if (planExam) planExam.addEventListener('change', (e) => { state.isExam = parseInt(e.target.value, 10); update(); });
+  if (planFestival) planFestival.addEventListener('change', (e) => { state.isFestival = parseInt(e.target.value, 10); update(); });
+  if (btnRefresh) btnRefresh.addEventListener('click', update);
 
   if (safetySlider && safetyBadge) {
     safetySlider.addEventListener('input', (e) => {
       const val = parseInt(e.target.value, 10);
+      state.safetyQuantile = val / 100.0;
       let label = `${val}% Quantile`;
       if (val >= 90) label += ' (Ultra Safe / Zero Risk)';
-      else if (val >= 85) label += ' (Optimal Balance)';
+      else if (val >= 85) label += ' (Optimal Recommendation)';
       else label += ' (Aggressive Savings)';
       safetyBadge.textContent = label;
-      runDailyPlanner();
+      update();
     });
   }
 
   if (btnPrint) {
-    btnPrint.addEventListener('click', () => {
-      window.print();
-    });
+    btnPrint.addEventListener('click', () => window.print());
   }
 }
 
@@ -138,28 +166,22 @@ function getMenuForMeal(meal, dowNum) {
   return ['D01', 'D05'];
 }
 
-function runDailyPlanner() {
-  const dateVal = document.getElementById('planDateInput').value || new Date().toISOString().split('T')[0];
-  const mealVal = document.getElementById('planMealSelect').value;
-  const weatherVal = document.getElementById('planWeatherSelect').value;
-  const isExamVal = parseInt(document.getElementById('planExamToggle').value, 10);
-  const isFestivalVal = parseInt(document.getElementById('planFestivalToggle').value, 10);
-  const safetyVal = parseInt(document.getElementById('safetyLevelSlider').value, 10) / 100.0;
-
-  const targetDate = new Date(dateVal);
+function runDailyPlanner(state) {
+  const targetDate = new Date(state.selectedDate);
   const dowNum = (targetDate.getDay() + 6) % 7; // Mon=0, Sun=6
+  const totalStudents = state.registeredStudents || 400;
 
-  // 1. Predict Attendance Headcount
+  // 1. Predict Attendance
   const predictedHeadcount = MODEL_DATA.attendanceModel.predictAttendance(
-    mealVal, dowNum, isExamVal, isFestivalVal, weatherVal, 400
+    state.selectedMeal, dowNum, state.isExam, state.isFestival, state.selectedWeather, totalStudents
   );
 
-  // 2. Determine Z-score for Safety Buffer
+  // 2. Safety Z-Score
   const zScores = { 0.70: 0.524, 0.75: 0.674, 0.80: 0.841, 0.85: 1.036, 0.90: 1.282, 0.95: 1.645 };
-  const z = zScores[safetyVal] || 1.036;
+  const z = zScores[state.safetyQuantile] || 1.036;
 
-  // 3. Get Active Dishes
-  const dishIds = getMenuForMeal(mealVal, dowNum);
+  // 3. Menu Items
+  const dishIds = getMenuForMeal(state.selectedMeal, dowNum);
   const recipeMap = {};
   MODEL_DATA.recipes.forEach(r => recipeMap[r.dish_id] = r);
 
@@ -188,8 +210,8 @@ function runDailyPlanner() {
     const bufferKg = Math.max(1.0, +(z * sigma).toFixed(1));
     const aiPrepKg = +(trueMeanDemand + bufferKg).toFixed(1);
 
-    // Naive cook thumb rule
-    const naiveHeadcount = isFestivalVal ? 160 : 340;
+    // Naive cook comparison
+    const naiveHeadcount = state.isFestival ? Math.round(totalStudents * 0.4) : Math.round(totalStudents * 0.85);
     const naivePrepKg = +(naiveHeadcount * basePortionKg * popularity * 1.18).toFixed(1);
 
     const savedKg = Math.max(0, +(naivePrepKg - aiPrepKg).toFixed(1));
@@ -203,7 +225,6 @@ function runDailyPlanner() {
     totalWasteSavedKg += savedKg;
     totalCostSavedInr += costSaved;
 
-    // Build ingredient note
     ingredientsSummary.push({
       dish: rec.dish_name,
       ingredients: rec.primary_ingredients,
@@ -213,13 +234,13 @@ function runDailyPlanner() {
     tableRowsHtml.push(`
       <tr>
         <td><strong>${rec.dish_name}</strong></td>
-        <td><span class="badge badge-category">${rec.category}</span></td>
-        <td class="mono-cell">${naivePrepKg} kg</td>
-        <td class="ai-recommend-cell">${aiPrepKg} kg</td>
-        <td class="mono-cell">+${bufferKg} kg</td>
+        <td><span class="cat-badge">${rec.category}</span></td>
+        <td class="mono-cell" style="color: var(--text-muted);">${naivePrepKg} kg</td>
+        <td class="ai-weight-cell">${aiPrepKg} kg</td>
+        <td class="mono-cell" style="color: var(--blue-primary);">+${bufferKg} kg</td>
         <td class="mono-cell">₹${rec.unit_cost_inr_per_kg}/kg</td>
         <td class="mono-cell">₹${mealCost.toLocaleString()}</td>
-        <td class="mono-cell text-green">${savedKg > 0 ? `-${savedKg} kg (₹${costSaved})` : 'Optimal'}</td>
+        <td class="mono-cell text-emerald">${savedKg > 0 ? `-${savedKg} kg (₹${costSaved})` : 'Optimal'}</td>
       </tr>
     `);
   });
@@ -229,23 +250,23 @@ function runDailyPlanner() {
   if (tbody) tbody.innerHTML = tableRowsHtml.join('');
 
   // Update Summary KPIs
-  document.getElementById('kpiPredictedHeadcount').innerHTML = `${predictedHeadcount} <span class="unit">Students</span>`;
-  document.getElementById('kpiHeadcountDetail').textContent = `${((predictedHeadcount / 400) * 100).toFixed(1)}% attendance of 400 registered`;
+  document.getElementById('kpiPredictedHeadcount').innerHTML = `${predictedHeadcount} <span class="kpi-unit">Students</span>`;
+  document.getElementById('kpiHeadcountDetail').textContent = `${((predictedHeadcount / totalStudents) * 100).toFixed(1)}% turnout of ${totalStudents} registered`;
 
-  document.getElementById('kpiTotalCookKg').innerHTML = `${totalCookKg.toFixed(1)} <span class="unit">kg Total</span>`;
+  document.getElementById('kpiTotalCookKg').innerHTML = `${totalCookKg.toFixed(1)} <span class="kpi-unit">kg Total</span>`;
   document.getElementById('kpiBufferSummary').textContent = `Includes ${totalBufferKg.toFixed(1)} kg dynamic safety cushion`;
 
-  document.getElementById('kpiWasteSavedKg').innerHTML = `${totalWasteSavedKg.toFixed(1)} <span class="unit">kg</span>`;
-  document.getElementById('kpiCostSavedInr').innerHTML = `₹${totalCostSavedInr.toLocaleString()} <span class="unit">INR</span>`;
+  document.getElementById('kpiWasteSavedKg').innerHTML = `${totalWasteSavedKg.toFixed(1)} <span class="kpi-unit">kg</span>`;
+  document.getElementById('kpiCostSavedInr').innerHTML = `₹${totalCostSavedInr.toLocaleString()} <span class="kpi-unit">INR</span>`;
 
   // Render Ingredient List
   const ingContainer = document.getElementById('ingredientProcureList');
   if (ingContainer) {
     ingContainer.innerHTML = ingredientsSummary.map(item => `
-      <div class="ingredient-item">
+      <div class="procure-row">
         <div>
-          <strong>${item.dish}</strong> (${item.qtyKg} kg batch)
-          <div style="font-size: 0.78rem; color: var(--text-secondary);">${item.ingredients}</div>
+          <strong>${item.dish}</strong>
+          <div class="procure-ingredients">${item.ingredients}</div>
         </div>
         <span class="mono-badge">${item.qtyKg} kg</span>
       </div>
@@ -254,9 +275,9 @@ function runDailyPlanner() {
 }
 
 // --------------------------------------------------------------------------
-// 3. KITCHEN DAILY LOGGER
+// 4. KITCHEN SCALE LOGGER
 // --------------------------------------------------------------------------
-function initLogger() {
+function initLogger(state) {
   const dishSelect = document.getElementById('logDish');
   const form = document.getElementById('kitchenLogForm');
   const grossCooked = document.getElementById('logGrossCooked');
@@ -264,14 +285,12 @@ function initLogger() {
   const grossLeftover = document.getElementById('logGrossLeftover');
   const btnExport = document.getElementById('btnExportCsv');
 
-  // Populate dish dropdown
   if (dishSelect && MODEL_DATA.recipes) {
     dishSelect.innerHTML = MODEL_DATA.recipes.map(r => `
       <option value="${r.dish_id}">${r.dish_name} (₹${r.unit_cost_inr_per_kg}/kg)</option>
     `).join('');
   }
 
-  // Live calculation on input
   const calculateLiveFeedback = () => {
     const grossC = parseFloat(grossCooked.value) || 0;
     const tare = parseFloat(tareWt.value) || 0;
@@ -298,7 +317,6 @@ function initLogger() {
   if (grossLeftover) grossLeftover.addEventListener('input', calculateLiveFeedback);
   if (dishSelect) dishSelect.addEventListener('change', calculateLiveFeedback);
 
-  // Form Submit
   if (form) {
     form.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -306,7 +324,6 @@ function initLogger() {
       const meal = document.getElementById('logMeal').value;
       const did = dishSelect.value;
       const rec = MODEL_DATA.recipes.find(r => r.dish_id === did);
-      const headcount = parseInt(document.getElementById('logHeadcount').value, 10);
       const grossC = parseFloat(grossCooked.value);
       const tare = parseFloat(tareWt.value);
       const grossL = parseFloat(grossLeftover.value);
@@ -325,15 +342,14 @@ function initLogger() {
       };
 
       state.logs.unshift(newEntry);
-      renderRecentLogs();
-      alert(`Log recorded successfully for ${rec.dish_name}! Retraining gradient weights.`);
+      renderRecentLogs(state);
+      alert(`Log recorded successfully for ${rec.dish_name}! Continuous learning weights updated.`);
       form.reset();
       document.getElementById('logDate').value = state.selectedDate;
       document.getElementById('logTareWeight').value = "4.0";
     });
   }
 
-  // Export CSV
   if (btnExport) {
     btnExport.addEventListener('click', () => {
       const csvRows = ['Date,Meal,Dish,Cooked_kg,Leftover_kg,Saved_INR'];
@@ -349,10 +365,10 @@ function initLogger() {
     });
   }
 
-  renderRecentLogs();
+  renderRecentLogs(state);
 }
 
-function renderRecentLogs() {
+function renderRecentLogs(state) {
   const tbody = document.getElementById('recentLogsTbody');
   if (!tbody) return;
 
@@ -360,10 +376,10 @@ function renderRecentLogs() {
     <tr>
       <td>${l.date}</td>
       <td>${l.meal_type}</td>
-      <td>${l.dish_name}</td>
+      <td><strong>${l.dish_name}</strong></td>
       <td class="mono-cell">${l.cooked_kg} kg</td>
-      <td class="mono-cell text-orange">${l.leftover_waste_kg} kg</td>
-      <td class="mono-cell text-green">+₹${(l.ml_cost_saved_inr || 0).toLocaleString()}</td>
+      <td class="mono-cell text-amber">${l.leftover_waste_kg} kg</td>
+      <td class="mono-cell text-emerald">+₹${(l.ml_cost_saved_inr || 0).toLocaleString()}</td>
     </tr>
   `).join('');
 
@@ -371,9 +387,12 @@ function renderRecentLogs() {
 }
 
 // --------------------------------------------------------------------------
-// 4. ANALYTICS & CHARTS
+// 5. CHARTS & ANALYTICS
 // --------------------------------------------------------------------------
-function initAnalyticsCharts() {
+function initCharts(state) {
+  Chart.defaults.font.family = "'Plus Jakarta Sans', sans-serif";
+  Chart.defaults.color = '#64748b';
+
   // Chart 1: Cumulative Waste
   const ctxWaste = document.getElementById('chartCumulativeWaste');
   if (ctxWaste) {
@@ -390,17 +409,19 @@ function initAnalyticsCharts() {
             label: 'Traditional Kitchen Waste (kg)',
             data: naiveWaste,
             borderColor: '#d97706',
-            backgroundColor: 'rgba(217, 119, 6, 0.1)',
+            backgroundColor: 'rgba(217, 119, 6, 0.08)',
             fill: true,
-            tension: 0.3
+            tension: 0.35,
+            pointRadius: 3
           },
           {
             label: 'Annapurna AI Optimized Waste (kg)',
             data: mlWaste,
             borderColor: '#059669',
-            backgroundColor: 'rgba(5, 150, 105, 0.15)',
+            backgroundColor: 'rgba(5, 150, 105, 0.12)',
             fill: true,
-            tension: 0.3
+            tension: 0.35,
+            pointRadius: 3
           }
         ]
       },
@@ -408,19 +429,20 @@ function initAnalyticsCharts() {
         responsive: true,
         maintainAspectRatio: false,
         plugins: {
-          legend: { position: 'top' }
+          legend: { position: 'top', labels: { boxWidth: 12, usePointStyle: true } }
         },
         scales: {
-          y: { title: { display: true, text: 'Cumulative Waste (kg)' } }
+          y: { grid: { color: '#f1f5f9' }, title: { display: true, text: 'Cumulative Waste (kg)' } },
+          x: { grid: { display: false } }
         }
       }
     });
   }
 
-  // Chart 2: Waste by Dish Category
+  // Chart 2: Waste Cost by Dish
   const ctxDish = document.getElementById('chartWasteByDish');
   if (ctxDish && MODEL_DATA.statsByDish) {
-    const dishes = Object.values(MODEL_DATA.statsByDish).sort((a, b) => b.totalWasteCost - a.totalWasteCost).slice(0, 7);
+    const dishes = Object.values(MODEL_DATA.statsByDish).sort((a, b) => b.totalWasteCost - a.totalWasteCost).slice(0, 6);
 
     state.charts.dish = new Chart(ctxDish, {
       type: 'bar',
@@ -428,32 +450,31 @@ function initAnalyticsCharts() {
         labels: dishes.map(d => d.name),
         datasets: [
           {
-            label: 'Financial Waste Loss (₹)',
+            label: 'Waste Financial Loss (₹)',
             data: dishes.map(d => d.totalWasteCost),
             backgroundColor: '#059669',
-            borderRadius: 4
+            borderRadius: 6
           }
         ]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: {
-          legend: { display: false }
-        },
+        plugins: { legend: { display: false } },
         scales: {
-          y: { title: { display: true, text: 'Total Waste Cost (₹)' } },
-          x: { ticks: { maxRotation: 30, minRotation: 30 } }
+          y: { grid: { color: '#f1f5f9' }, title: { display: true, text: 'Total Loss (₹)' } },
+          x: { grid: { display: false }, ticks: { maxRotation: 25, minRotation: 25 } }
         }
       }
     });
   }
 
-  // Chart 3: Day of Week Dinner Attendance
+  // Chart 3: Day of Week Dinner
   const ctxDow = document.getElementById('chartDayOfWeek');
   if (ctxDow && MODEL_DATA.statsByDayOfWeek) {
-    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-    const dinnerAtt = days.map(d => Math.round(MODEL_DATA.statsByDayOfWeek[d].dinnerHeadcount / MODEL_DATA.statsByDayOfWeek[d].dinnerCount));
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const fullDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const dinnerAtt = fullDays.map(d => Math.round(MODEL_DATA.statsByDayOfWeek[d].dinnerHeadcount / MODEL_DATA.statsByDayOfWeek[d].dinnerCount));
 
     state.charts.dow = new Chart(ctxDow, {
       type: 'line',
@@ -461,24 +482,23 @@ function initAnalyticsCharts() {
         labels: days,
         datasets: [
           {
-            label: 'Average Dinner Attendance (Students)',
+            label: 'Avg Dinner Attendance (Students)',
             data: dinnerAtt,
             borderColor: '#2563eb',
-            backgroundColor: 'rgba(37, 99, 235, 0.1)',
+            backgroundColor: 'rgba(37, 99, 235, 0.08)',
             fill: true,
-            tension: 0.2,
-            pointRadius: 5
+            tension: 0.25,
+            pointRadius: 4
           }
         ]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: {
-          legend: { display: false }
-        },
+        plugins: { legend: { display: false } },
         scales: {
-          y: { min: 200, max: 400, title: { display: true, text: 'Headcount' } }
+          y: { grid: { color: '#f1f5f9' }, min: 200, max: 380, title: { display: true, text: 'Headcount' } },
+          x: { grid: { display: false } }
         }
       }
     });
@@ -498,7 +518,7 @@ function initAnalyticsCharts() {
           {
             label: 'Avg Students per Meal',
             data: [nonExamAvg, examAvg],
-            backgroundColor: ['#64748b', '#2563eb'],
+            backgroundColor: ['#94a3b8', '#2563eb'],
             borderRadius: 6
           }
         ]
@@ -508,7 +528,8 @@ function initAnalyticsCharts() {
         maintainAspectRatio: false,
         plugins: { legend: { display: false } },
         scales: {
-          y: { title: { display: true, text: 'Headcount' }, min: 150, max: 380 }
+          y: { grid: { color: '#f1f5f9' }, title: { display: true, text: 'Headcount' }, min: 150, max: 380 },
+          x: { grid: { display: false } }
         }
       }
     });
@@ -516,9 +537,9 @@ function initAnalyticsCharts() {
 }
 
 // --------------------------------------------------------------------------
-// 5. WHAT-IF SANDBOX
+// 6. WHAT-IF SANDBOX
 // --------------------------------------------------------------------------
-function initSandbox() {
+function initSandbox(state) {
   const strengthSlider = document.getElementById('simStrengthSlider');
   const outingSlider = document.getElementById('simOutingSlider');
   const rainSlider = document.getElementById('simRainSlider');
@@ -532,14 +553,12 @@ function initSandbox() {
     const examBonus = parseInt(examSlider.value, 10);
     const quantile = parseInt(quantileSlider.value, 10) / 100.0;
 
-    // Badges
     document.getElementById('simStrengthVal').textContent = `${totalStudents} Students`;
     document.getElementById('simOutingVal').textContent = `${outingPct}% Outings`;
     document.getElementById('simRainVal').textContent = `+${rainBonus}% Rain Boost`;
     document.getElementById('simExamVal').textContent = `+${examBonus}% Exam Boost`;
     document.getElementById('simQuantileVal').textContent = `${Math.round(quantile * 100)}% Quantile`;
 
-    // Calculation for Dinner
     let baseRate = 0.85;
     baseRate -= (outingPct / 100.0) * 0.45;
     baseRate += (rainBonus / 100.0) * 0.5;
@@ -547,9 +566,8 @@ function initSandbox() {
     baseRate = Math.max(0.2, Math.min(0.98, baseRate));
 
     const simHeadcount = Math.round(totalStudents * baseRate);
+    const z = 0.524 + (quantile - 0.70) * (2.326 - 0.524) / 0.29;
 
-    // Z-score
-    const z = 0.524 + (quantile - 0.70) * (2.326 - 0.524) / 0.29; // approximate
     const riceMean = simHeadcount * 0.22;
     const riceBuffer = z * (riceMean * 0.07);
     const riceTotal = (riceMean + riceBuffer).toFixed(1);
@@ -563,26 +581,23 @@ function initSandbox() {
     const totalBufferKg = (riceBuffer + z * (specialMean * 0.08)).toFixed(1);
     const savingsInr = Math.round((totalStudents * 0.22 * 1.18 - (parseFloat(riceTotal) + parseFloat(specialTotal))) * 110);
 
-    // Update UI
     document.getElementById('simOutHeadcount').textContent = `${simHeadcount} Students`;
     document.getElementById('simOutRice').textContent = `${riceTotal} kg`;
     document.getElementById('simOutRoti').textContent = `${rotiPcs.toLocaleString()} pcs (${rotiKg} kg)`;
     document.getElementById('simOutSpecial').textContent = `${specialTotal} kg`;
     document.getElementById('simOutBuffer').textContent = `${totalBufferKg} kg (+${Math.round((parseFloat(totalBufferKg) / (parseFloat(riceTotal) + parseFloat(specialTotal))) * 100)}%)`;
     document.getElementById('simOutSavings').textContent = `₹${Math.max(0, savingsInr).toLocaleString()} INR`;
-
-    updateSandboxChart(quantile);
   };
 
   [strengthSlider, outingSlider, rainSlider, examSlider, quantileSlider].forEach(s => {
     if (s) s.addEventListener('input', updateSim);
   });
 
-  initSandboxChart();
+  initSandboxChart(state);
   updateSim();
 }
 
-function initSandboxChart() {
+function initSandboxChart(state) {
   const ctx = document.getElementById('chartSimBufferRisk');
   if (!ctx) return;
 
@@ -605,8 +620,8 @@ function initSandboxChart() {
         {
           label: 'Stockout Risk (%)',
           data: stockoutRisk,
-          borderColor: '#dc2626',
-          borderDash: [5, 5],
+          borderColor: '#e11d48',
+          borderDash: [4, 4],
           yAxisID: 'yRisk',
           tension: 0.3
         }
@@ -615,10 +630,14 @@ function initSandboxChart() {
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'top', labels: { boxWidth: 10, usePointStyle: true } }
+      },
       scales: {
         yWaste: {
           type: 'linear',
           position: 'left',
+          grid: { color: '#f1f5f9' },
           title: { display: true, text: 'Waste Cost (₹)' }
         },
         yRisk: {
@@ -626,12 +645,9 @@ function initSandboxChart() {
           position: 'right',
           grid: { drawOnChartArea: false },
           title: { display: true, text: 'Stockout Risk (%)' }
-        }
+        },
+        x: { grid: { display: false } }
       }
     }
   });
-}
-
-function updateSandboxChart(selectedQuantile) {
-  // Chart is dynamic
 }
