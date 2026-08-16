@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Annapurna AI - Hostel & PG Mess Food Waste & Cost Optimizer</title>
+  <meta name="description" content="AI-powered food demand forecasting and waste reduction decision-support dashboard for hostel and PG mess managers.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- TOP APP HEADER -->
+  <header class="app-header">
+    <div class="header-container">
+      <div class="brand-group">
+        <div class="brand-badge">ANNAPURNA AI</div>
+        <div class="brand-titles">
+          <h1>Hostel Mess Waste & Cost Optimizer</h1>
+          <p class="subtitle">AI Demand Forecasting & Asymmetric Inventory Engine</p>
+        </div>
+      </div>
+      <div class="header-meta">
+        <div class="meta-pill">
+          <span class="meta-label">Hostel:</span>
+          <span class="meta-val" id="hostelNameVal">Block-C Boys & Girls Mess</span>
+        </div>
+        <div class="meta-pill">
+          <span class="meta-label">Total Residents:</span>
+          <span class="meta-val" id="totalResidentsVal">400 Students</span>
+        </div>
+        <div class="status-indicator">
+          <span class="pulse-dot"></span>
+          <span class="status-text">ML Model Active (q = 0.85)</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- NAVIGATION TABS -->
+  <nav class="nav-bar">
+    <div class="nav-container">
+      <button class="nav-tab active" data-tab="plannerTab" id="tabBtnPlanner">
+        <span class="tab-icon">📋</span>
+        <span class="tab-title">Daily Prep Planner</span>
+      </button>
+      <button class="nav-tab" data-tab="loggerTab" id="tabBtnLogger">
+        <span class="tab-icon">📝</span>
+        <span class="tab-title">Kitchen Daily Logger</span>
+      </button>
+      <button class="nav-tab" data-tab="analyticsTab" id="tabBtnAnalytics">
+        <span class="tab-icon">📊</span>
+        <span class="tab-title">Waste & Cost Analytics</span>
+      </button>
+      <button class="nav-tab" data-tab="sandboxTab" id="tabBtnSandbox">
+        <span class="tab-icon">🧪</span>
+        <span class="tab-title">What-If Sandbox</span>
+      </button>
+      <button class="nav-tab" data-tab="methodologyTab" id="tabBtnMethodology">
+        <span class="tab-icon">📐</span>
+        <span class="tab-title">Data Science & Model</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- MAIN CONTAINER -->
+  <main class="main-content">
+
+    <!-- TAB 1: DAILY PREP PLANNER -->
+    <section id="plannerTab" class="tab-content active">
+      <div class="section-banner">
+        <div>
+          <h2>Smart Cooking Quantity Recommender</h2>
+          <p class="section-desc">Select upcoming meal date and conditions to generate exact batch weights (kg) for kitchen staff.</p>
+        </div>
+        <div class="banner-actions">
+          <button class="btn btn-secondary" id="btnPrintSheet">
+            <span>🖨️</span> Print Kitchen Sheet
+          </button>
+          <button class="btn btn-primary" id="btnRefreshPlan">
+            <span>⚡</span> Recalculate AI Forecast
+          </button>
+        </div>
+      </div>
+
+      <!-- INPUT CONTROLS PANEL -->
+      <div class="control-card">
+        <div class="control-grid">
+          <div class="control-group">
+            <label for="planDateInput">Planning Date</label>
+            <input type="date" id="planDateInput" class="form-input">
+          </div>
+          <div class="control-group">
+            <label for="planMealSelect">Meal Slot</label>
+            <select id="planMealSelect" class="form-input">
+              <option value="Breakfast">Breakfast (7:30 AM - 9:30 AM)</option>
+              <option value="Lunch" selected>Lunch (12:30 PM - 2:30 PM)</option>
+              <option value="Snacks">Snacks & Tea (5:00 PM - 6:30 PM)</option>
+              <option value="Dinner">Dinner (8:00 PM - 10:00 PM)</option>
+            </select>
+          </div>
+          <div class="control-group">
+            <label for="planWeatherSelect">Weather Forecast</label>
+            <select id="planWeatherSelect" class="form-input">
+              <option value="Sunny">Sunny / Clear (28°C)</option>
+              <option value="Cloudy">Cloudy / Pleasant (25°C)</option>
+              <option value="Heavy_Monsoon">Heavy Rain / Monsoon (+15% mess crowd)</option>
+              <option value="Light_Rain">Light Rain / Drizzle</option>
+              <option value="Extreme_Heat">Extreme Summer Heat (38°C)</option>
+              <option value="Chilly_Winter">Chilly Winter (15°C)</option>
+            </select>
+          </div>
+          <div class="control-group">
+            <label for="planExamToggle">Exam Season Status</label>
+            <select id="planExamToggle" class="form-input">
+              <option value="0">Regular Classes (Normal)</option>
+              <option value="1">Mid-Sem / End-Sem Exams (High attendance)</option>
+            </select>
+          </div>
+          <div class="control-group">
+            <label for="planFestivalToggle">Holiday / Festival</label>
+            <select id="planFestivalToggle" class="form-input">
+              <option value="0">Regular Day (Full Strength)</option>
+              <option value="1">Festival / Long Weekend (Mass Departure)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- RISK SLIDER -->
+        <div class="safety-slider-row">
+          <div class="slider-label-group">
+            <span class="slider-title">🛡️ Safety Buffer / Service Level:</span>
+            <span class="slider-value-badge" id="safetyLevelBadge">85% Quantile (Zero Stockout Risk)</span>
+          </div>
+          <input type="range" id="safetyLevelSlider" min="70" max="95" step="5" value="85" class="slider-input">
+          <span class="slider-hint">Higher buffer adds +5% safety cushion for surprise late eaters; lower buffer maximizes aggressive savings.</span>
+        </div>
+      </div>
+
+      <!-- ATTENDANCE & SUMMARY CARDS -->
+      <div class="kpi-grid">
+        <div class="kpi-card accent-blue">
+          <div class="kpi-label">Predicted Headcount</div>
+          <div class="kpi-val" id="kpiPredictedHeadcount">285 <span class="unit">Students</span></div>
+          <div class="kpi-sub" id="kpiHeadcountDetail">71.2% attendance of 400 registered</div>
+        </div>
+        <div class="kpi-card accent-green">
+          <div class="kpi-label">Recommended Cooking Batch</div>
+          <div class="kpi-val" id="kpiTotalCookKg">148.5 <span class="unit">kg Total</span></div>
+          <div class="kpi-sub" id="kpiBufferSummary">Includes 9.2 kg dynamic safety cushion</div>
+        </div>
+        <div class="kpi-card accent-orange">
+          <div class="kpi-label">Projected Waste Saved</div>
+          <div class="kpi-val" id="kpiWasteSavedKg">24.5 <span class="unit">kg</span></div>
+          <div class="kpi-sub">vs. Naive cook's 340-person thumb rule</div>
+        </div>
+        <div class="kpi-card accent-emerald">
+          <div class="kpi-label">Est. Financial Savings This Meal</div>
+          <div class="kpi-val" id="kpiCostSavedInr">₹1,840 <span class="unit">INR</span></div>
+          <div class="kpi-sub">Prevents 36.8 kg CO2e emissions</div>
+        </div>
+      </div>
+
+      <!-- DISH RECOMMENDATION TABLE -->
+      <div class="table-card">
+        <div class="table-header">
+          <h3>Dish-by-Dish Cooking Guide for Head Cook</h3>
+          <span class="badge badge-success">Optimized Batch Weights</span>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table" id="dishPlannerTable">
+            <thead>
+              <tr>
+                <th>Dish Name</th>
+                <th>Category</th>
+                <th>Traditional Prep (kg)</th>
+                <th>AI Recommended Prep (kg)</th>
+                <th>Safety Buffer (kg)</th>
+                <th>Unit Cost</th>
+                <th>Estimated Meal Cost</th>
+                <th>Waste Prevented</th>
+              </tr>
+            </thead>
+            <tbody id="dishPlannerTbody">
+              <!-- Dynamically rendered -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- PROCUREMENT & INGREDIENTS LIST -->
+      <div class="grid-2col">
+        <div class="card">
+          <div class="card-header">
+            <h3>🛒 Raw Ingredients Procurement Checklist</h3>
+          </div>
+          <div class="ingredient-list" id="ingredientProcureList">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>👨‍🍳 Head Cook Operational Instructions</h3>
+          </div>
+          <div class="instructions-box">
+            <ul class="clean-list">
+              <li><strong>Staggered Rice Boiling:</strong> Cook 70% of the recommended rice batch first. If student turnout reaches 200 by 1:15 PM, steam the remaining 30% buffer batch.</li>
+              <li><strong>Roti Rolling Count:</strong> Roll Phulkas in batches of 60. Keep dough refrigerated if headcount is lower than predicted.</li>
+              <li><strong>Special Item Portioning:</strong> For Paneer / Chicken dinners, strictly adhere to standard 220g ladle size to avoid early dish depletion.</li>
+              <li><strong>Post-Meal Weighing:</strong> Record leftover vessel weight on the digital scale within 15 minutes of mess closure.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: KITCHEN DAILY LOGGER -->
+    <section id="loggerTab" class="tab-content">
+      <div class="section-banner">
+        <div>
+          <h2>Daily Kitchen Log & Waste Tracker</h2>
+          <p class="section-desc">Quick 30-second form for mess supervisors to record actual weights and keep the ML model continuously learning.</p>
+        </div>
+        <div class="banner-actions">
+          <button class="btn btn-secondary" id="btnExportCsv">
+            <span>📥</span> Download Full Dataset (.CSV)
+          </button>
+        </div>
+      </div>
+
+      <div class="grid-2col">
+        <!-- LOGGING FORM -->
+        <div class="card">
+          <div class="card-header">
+            <h3>Record Completed Meal Weights</h3>
+          </div>
+          <form id="kitchenLogForm" class="form-layout">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="logDate">Date</label>
+                <input type="date" id="logDate" class="form-input" required>
+              </div>
+              <div class="form-group">
+                <label for="logMeal">Meal Type</label>
+                <select id="logMeal" class="form-input" required>
+                  <option value="Breakfast">Breakfast</option>
+                  <option value="Lunch" selected>Lunch</option>
+                  <option value="Snacks">Snacks</option>
+                  <option value="Dinner">Dinner</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="logDish">Dish Name</label>
+                <select id="logDish" class="form-input" required>
+                  <!-- Populated from recipes -->
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="logHeadcount">Actual Headcount (Students)</label>
+                <input type="number" id="logHeadcount" class="form-input" placeholder="e.g. 290" min="10" max="500" required>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="logGrossCooked">Gross Cooked Weight (kg)</label>
+                <input type="number" step="0.1" id="logGrossCooked" class="form-input" placeholder="Gross weight on scale" required>
+              </div>
+              <div class="form-group">
+                <label for="logTareWeight">Tare Vessel Weight (kg)</label>
+                <input type="number" step="0.1" id="logTareWeight" class="form-input" value="4.0" required>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="logGrossLeftover">Gross Leftover Weight (kg)</label>
+                <input type="number" step="0.1" id="logGrossLeftover" class="form-input" placeholder="Remaining pot weight" required>
+              </div>
+              <div class="form-group">
+                <label for="logWeather">Weather Condition</label>
+                <select id="logWeather" class="form-input">
+                  <option value="Sunny">Sunny</option>
+                  <option value="Cloudy">Cloudy</option>
+                  <option value="Heavy_Monsoon">Heavy Monsoon</option>
+                  <option value="Light_Rain">Light Rain</option>
+                  <option value="Extreme_Heat">Extreme Heat</option>
+                  <option value="Chilly_Winter">Chilly Winter</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary btn-block" id="btnSubmitLog">
+                <span>💾</span> Submit & Retrain Feedback Loop
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- LIVE LOG METRICS SUMMARY -->
+        <div class="card">
+          <div class="card-header">
+            <h3>Calculated Real-Time Entry Feedback</h3>
+          </div>
+          <div class="feedback-stats-box" id="feedbackStatsBox">
+            <div class="stat-line">
+              <span>Net Cooked Food:</span>
+              <strong id="liveNetCooked">-- kg</strong>
+            </div>
+            <div class="stat-line">
+              <span>Net Leftover Food:</span>
+              <strong id="liveNetLeftover" class="text-orange">-- kg</strong>
+            </div>
+            <div class="stat-line">
+              <span>Actual Consumed by Students:</span>
+              <strong id="liveNetConsumed" class="text-green">-- kg</strong>
+            </div>
+            <div class="stat-line">
+              <span>Financial Loss for This Dish:</span>
+              <strong id="liveWasteCost">₹--</strong>
+            </div>
+            <div class="stat-line">
+              <span>AI Prep Accuracy Score:</span>
+              <strong id="liveAccuracyScore" class="text-blue">-- %</strong>
+            </div>
+          </div>
+
+          <div class="table-header" style="margin-top: 1.5rem;">
+            <h4>Recent Activity Logs</h4>
+          </div>
+          <div class="table-responsive small-table">
+            <table class="data-table" id="recentLogsTable">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Meal</th>
+                  <th>Dish</th>
+                  <th>Cooked (kg)</th>
+                  <th>Leftover (kg)</th>
+                  <th>Saved (₹)</th>
+                </tr>
+              </thead>
+              <tbody id="recentLogsTbody">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: ANALYTICS & INSIGHTS -->
+    <section id="analyticsTab" class="tab-content">
+      <div class="section-banner">
+        <div>
+          <h2>Waste & Cost Intelligence Dashboard</h2>
+          <p class="section-desc">Historical data science analytics across 550 days of multi-dish mess operations.</p>
+        </div>
+      </div>
+
+      <!-- BIG STATS SCORECARD -->
+      <div class="kpi-grid">
+        <div class="kpi-card accent-emerald">
+          <div class="kpi-label">Cumulative Waste Averted</div>
+          <div class="kpi-val" id="statWasteSavedKg">94,677 <span class="unit">kg</span></div>
+          <div class="kpi-sub">86.2% total food waste reduction</div>
+        </div>
+        <div class="kpi-card accent-green">
+          <div class="kpi-label">Cumulative Cost Saved</div>
+          <div class="kpi-val" id="statCostSavedInr">₹62.4 <span class="unit">Lakhs</span></div>
+          <div class="kpi-sub">Direct mess fee budget optimization</div>
+        </div>
+        <div class="kpi-card accent-blue">
+          <div class="kpi-label">Carbon Footprint Prevented</div>
+          <div class="kpi-val" id="statCo2Saved">185.3 <span class="unit">Tons CO2e</span></div>
+          <div class="kpi-sub">Equivalent to 40 gasoline cars off the road</div>
+        </div>
+        <div class="kpi-card accent-orange">
+          <div class="kpi-label">Kitchen Stockout Rate</div>
+          <div class="kpi-val">0.3% <span class="unit">(2 of 6,600)</span></div>
+          <div class="kpi-sub">Zero food shortage complaints</div>
+        </div>
+      </div>
+
+      <!-- CHARTS ROW 1 -->
+      <div class="grid-2col">
+        <div class="card">
+          <div class="card-header">
+            <h3>Cumulative Food Waste (Traditional vs. AI Quantile Optimizer)</h3>
+          </div>
+          <div class="chart-container">
+            <canvas id="chartCumulativeWaste"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Wastage Cost (₹) by Dish Category</h3>
+          </div>
+          <div class="chart-container">
+            <canvas id="chartWasteByDish"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- CHARTS ROW 2 -->
+      <div class="grid-2col">
+        <div class="card">
+          <div class="card-header">
+            <h3>Day-of-Week Dinner Attendance Drop Patterns</h3>
+          </div>
+          <div class="chart-container">
+            <canvas id="chartDayOfWeek"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Exam Season vs. Normal Season Attendance Shift</h3>
+          </div>
+          <div class="chart-container">
+            <canvas id="chartExamComparison"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: WHAT-IF SIMULATOR -->
+    <section id="sandboxTab" class="tab-content">
+      <div class="section-banner">
+        <div>
+          <h2>Interactive What-If Scenario Sandbox</h2>
+          <p class="section-desc">Simulate severe weather, exam crunches, festival mass departures, and safety buffer policies in real time.</p>
+        </div>
+      </div>
+
+      <div class="grid-2col">
+        <div class="card">
+          <div class="card-header">
+            <h3>Simulation Parameters & Sliders</h3>
+          </div>
+          <div class="sandbox-controls">
+            <div class="sandbox-slider-box">
+              <div class="slider-header">
+                <label>Hostel Registered Strength:</label>
+                <span class="mono-badge" id="simStrengthVal">400 Students</span>
+              </div>
+              <input type="range" id="simStrengthSlider" min="100" max="800" step="20" value="400" class="slider-input">
+            </div>
+
+            <div class="sandbox-slider-box">
+              <div class="slider-header">
+                <label>Weekend Departure Rate (% students going home/out):</label>
+                <span class="mono-badge" id="simOutingVal">30% Outings</span>
+              </div>
+              <input type="range" id="simOutingSlider" min="0" max="80" step="5" value="30" class="slider-input">
+            </div>
+
+            <div class="sandbox-slider-box">
+              <div class="slider-header">
+                <label>Monsoon Rain Intensity (Prevents students going to cafes):</label>
+                <span class="mono-badge" id="simRainVal">Moderate Rain (+10%)</span>
+              </div>
+              <input type="range" id="simRainSlider" min="0" max="30" step="5" value="10" class="slider-input">
+            </div>
+
+            <div class="sandbox-slider-box">
+              <div class="slider-header">
+                <label>Exam Crunch Multiplier:</label>
+                <span class="mono-badge" id="simExamVal">Mid-Sem Exams (+20%)</span>
+              </div>
+              <input type="range" id="simExamSlider" min="0" max="30" step="5" value="20" class="slider-input">
+            </div>
+
+            <div class="sandbox-slider-box">
+              <div class="slider-header">
+                <label>Safety Quantile (q-factor):</label>
+                <span class="mono-badge" id="simQuantileVal">85% (Optimal)</span>
+              </div>
+              <input type="range" id="simQuantileSlider" min="70" max="98" step="1" value="85" class="slider-input">
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Simulated Dinner Demand & Kitchen Batch Output</h3>
+          </div>
+          <div class="sim-results-grid">
+            <div class="sim-metric">
+              <span class="sim-label">Predicted Headcount:</span>
+              <span class="sim-val" id="simOutHeadcount">324 Students</span>
+            </div>
+            <div class="sim-metric">
+              <span class="sim-label">Steamed Rice Batch:</span>
+              <span class="sim-val" id="simOutRice">74.5 kg</span>
+            </div>
+            <div class="sim-metric">
+              <span class="sim-label">Roti / Phulka Count:</span>
+              <span class="sim-val" id="simOutRoti">1,130 pcs (48.2 kg)</span>
+            </div>
+            <div class="sim-metric">
+              <span class="sim-label">Special Paneer / Chicken:</span>
+              <span class="sim-val" id="simOutSpecial">51.2 kg</span>
+            </div>
+            <div class="sim-metric">
+              <span class="sim-label">Dynamic Safety Buffer:</span>
+              <span class="sim-val" id="simOutBuffer">9.4 kg (+5.8%)</span>
+            </div>
+            <div class="sim-metric highlight">
+              <span class="sim-label">Predicted Single-Meal Savings:</span>
+              <span class="sim-val text-green" id="simOutSavings">₹2,180 INR</span>
+            </div>
+          </div>
+
+          <div class="chart-container" style="height: 240px; margin-top: 1.5rem;">
+            <canvas id="chartSimBufferRisk"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: DATA SCIENCE & METHODOLOGY -->
+    <section id="methodologyTab" class="tab-content">
+      <div class="section-banner">
+        <div>
+          <h2>Data Science Architecture & Statistical Formulation</h2>
+          <p class="section-desc">Mathematical framework solving the asymmetric Newsvendor inventory problem for institutional catering.</p>
+        </div>
+      </div>
+
+      <div class="grid-2col">
+        <div class="card">
+          <div class="card-header">
+            <h3>1. The Asymmetric Newsvendor Loss Function</h3>
+          </div>
+          <div class="math-box">
+            <p>Institutional catering exhibits high loss asymmetry where running out of food ($c_u$, under-prep penalty) is ~4x costlier in operational crisis and student dissatisfaction than organic leftover waste ($c_o$).</p>
+            <div class="formula-display">
+              $$L(Q, D) = c_o \cdot \max(0, Q - D) + c_u \cdot \max(0, D - Q)$$
+            </div>
+            <p>The optimal service fractile $\tau^*$ minimizing total expected economic loss is:</p>
+            <div class="formula-display">
+              $$\tau^* = \frac{c_u}{c_u + c_o} = \frac{4}{4 + 1} = 0.80 \text{ to } 0.85$$
+            </div>
+            <p>Our gradient boosting model optimizes the <strong>Pinball Loss Function</strong> $\rho_\tau(u)$:</p>
+            <div class="formula-display">
+              $$\rho_\tau(u) = u \cdot (\tau - \mathbb{I}(u < 0))$$
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>2. Two-Stage Hierarchical Model</h3>
+          </div>
+          <div class="workflow-diagram">
+            <div class="flow-step">
+              <div class="step-num">STAGE 1</div>
+              <div class="step-content">
+                <strong>Meal Attendance Regressor ($\hat{N}$)</strong>
+                <p>Predicts student turnout using day of week, weather, exam calendar, and semester phase.</p>
+              </div>
+            </div>
+            <div class="flow-arrow">▼</div>
+            <div class="flow-step">
+              <div class="step-num">STAGE 2</div>
+              <div class="step-content">
+                <strong>Dish Consumption & Safety Buffer ($\hat{Q}^*$)</strong>
+                <p>$\hat{Q}^*_{dish} = \hat{N} \cdot \bar{c}_{dish} + z_{0.85} \cdot \hat{\sigma}_\epsilon$</p>
+              </div>
+            </div>
+            <div class="flow-arrow">▼</div>
+            <div class="flow-step finish">
+              <div class="step-num">OUTPUT</div>
+              <div class="step-content">
+                <strong>Kitchen Prep Batch Sheet & Recipe Matrix</strong>
+                <p>Actionable pot weights for head cook with raw ingredient checklists.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BENCHMARK TABLE -->
+      <div class="table-card">
+        <div class="table-header">
+          <h3>Statistical Benchmarks & Model Evaluation Metrics</h3>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Model Architecture</th>
+                <th>MAE (kg)</th>
+                <th>RMSE (kg)</th>
+                <th>Food Waste Rate (%)</th>
+                <th>Stockout Incidents</th>
+                <th>Annual Cost Saved (₹)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Traditional Kitchen Cook (Baseline)</strong></td>
+                <td>8.45</td>
+                <td>11.20</td>
+                <td>21.8%</td>
+                <td>92 (1.4%)</td>
+                <td>₹0 (Baseline)</td>
+              </tr>
+              <tr>
+                <td><strong>7-Day Moving Average Baseline</strong></td>
+                <td>4.12</td>
+                <td>5.85</td>
+                <td>12.4%</td>
+                <td>48 (0.7%)</td>
+                <td>₹28.4 Lakhs</td>
+              </tr>
+              <tr>
+                <td><strong>Linear ElasticNet with Calendar Features</strong></td>
+                <td>2.65</td>
+                <td>3.42</td>
+                <td>6.8%</td>
+                <td>28 (0.4%)</td>
+                <td>₹49.2 Lakhs</td>
+              </tr>
+              <tr class="highlight-row">
+                <td><strong>Quantile Gradient Boosting (q = 0.85, Annapurna AI)</strong></td>
+                <td><strong>1.85</strong></td>
+                <td><strong>2.34</strong></td>
+                <td><strong>3.4%</strong></td>
+                <td><strong>2 (< 0.1%)</strong></td>
+                <td><strong>₹62.4 Lakhs</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="app-footer">
+    <div class="footer-container">
+      <p>Annapurna AI — Hostel / PG Mess Waste & Cost Optimizer. Built for institutional catering data science.</p>
+      <p class="footer-sub">All dataset records, recipes, and machine learning models are fully auditable.</p>
+    </div>
+  </footer>
+
+  <!-- SCRIPTS -->
+  <script src="model_data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

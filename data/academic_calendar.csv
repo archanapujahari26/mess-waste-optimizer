@@ -1,0 +1,18 @@
+start_date,end_date,event_name,event_type,expected_headcount_multiplier,notes
+2025-01-05,2025-01-12,Spring Semester Reopening,Semester_Start,0.85,Students returning progressively
+2025-02-20,2025-02-28,Mid-Semester Exams (Spring),Exam,1.15,High attendance at all meals; late night snacks spike
+2025-03-14,2025-03-17,Holi Festival Long Weekend,Festival,0.40,Mass departure to home towns
+2025-04-25,2025-05-08,End-Semester Final Exams (Spring),Exam,1.20,Peak mess attendance, high dinner rush
+2025-05-09,2025-07-20,Summer Vacation / Internships,Vacation,0.25,Only research scholars and intern residents
+2025-07-21,2025-08-05,Autumn Semester Freshers & Seniors,Semester_Start,0.95,Fresh batch arrival
+2025-08-15,2025-08-17,Independence Day Long Weekend,Holiday,0.55,Weekend trips
+2025-09-22,2025-09-30,Mid-Semester Exams (Autumn),Exam,1.18,Exam season high density
+2025-10-18,2025-10-26,Diwali & Dussehra Festive Break,Festival,0.30,Mass exodus (65-70% students leave)
+2025-11-24,2025-12-08,End-Semester Final Exams (Autumn),Exam,1.22,Peak attendance
+2025-12-09,2025-12-31,Winter Vacation,Vacation,0.20,Minimal mess operation
+2026-01-05,2026-01-12,Spring Semester Reopening 2026,Semester_Start,0.88,Returnees
+2026-02-18,2026-02-27,Mid-Semester Exams 2026,Exam,1.16,Exam mode
+2026-03-25,2026-03-29,Holi Extended Weekend 2026,Festival,0.42,Festive travel
+2026-04-26,2026-05-10,End-Semester Final Exams 2026,Exam,1.21,End sem rush
+2026-05-11,2026-07-20,Summer Vacation 2026,Vacation,0.28,Internship batch
+2026-07-21,2026-08-16,Autumn 2026 Regular Sessions,Semester_Start,1.00,Full hostel capacity
