@@ -52,7 +52,7 @@
       <div class="nav-right">
         <div class="engine-badge">
           <span class="live-pulse"></span>
-          <span>Quantile ML Engine Active</span>
+          <span>Smart Prep Optimizer Active</span>
         </div>
         <button class="btn btn-outline-nav" id="btnQuickExport">
           <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -79,10 +79,6 @@
         <button class="tab-item" data-tab="sandboxTab">
           <svg class="tab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 2v7.31M14 9.3V1.99M8.5 2h7M14 9.3a6.5 6.5 0 1 1-4 0"/></svg>
           <span>What-If Sandbox</span>
-        </button>
-        <button class="tab-item" data-tab="methodologyTab">
-          <svg class="tab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-          <span>Data Science Model</span>
         </button>
       </div>
     </nav>
@@ -641,136 +637,13 @@
         </div>
       </section>
 
-      <!-- ===================================================================
-           TAB 5: DATA SCIENCE & ML METHODOLOGY
-           =================================================================== -->
-      <section id="methodologyTab" class="view-panel">
-        <div class="view-header">
-          <div>
-            <h1 class="view-title">Mathematical Formulation & Architecture</h1>
-            <p class="view-subtitle">Solving the asymmetric Newsvendor problem with pinball loss quantile optimization.</p>
-          </div>
-        </div>
-
-        <div class="layout-2col">
-          <div class="panel-card">
-            <div class="panel-header">
-              <h3 class="panel-title">1. Asymmetric Newsvendor Loss</h3>
-            </div>
-            <div class="methodology-text">
-              <p>In institutional kitchens, running out of food ($c_u$, under-preparation penalty) causes severe student backlash and emergency scrambling, making it ~4x costlier than food waste ($c_o$, unit preparation cost).</p>
-              
-              <div class="equation-box">
-                $$L(Q, D) = c_o \cdot \max(0, Q - D) + c_u \cdot \max(0, D - Q)$$
-              </div>
-
-              <p>The optimal service fractile $\tau^*$ minimizing total expected economic loss is:</p>
-              
-              <div class="equation-box">
-                $$\tau^* = \frac{c_u}{c_u + c_o} = \frac{4}{4 + 1} = 0.80 \text{ to } 0.85$$
-              </div>
-
-              <p>Our gradient boosting model optimizes the <strong>Pinball Loss Function</strong> $\rho_\tau(u)$:</p>
-              <div class="equation-box">
-                $$\rho_\tau(u) = u \cdot (\tau - \mathbb{I}(u < 0))$$
-              </div>
-            </div>
-          </div>
-
-          <div class="panel-card">
-            <div class="panel-header">
-              <h3 class="panel-title">2. Two-Stage Hierarchical Model</h3>
-            </div>
-            <div class="stepper-diagram">
-              <div class="step-card">
-                <div class="step-badge">STAGE 1</div>
-                <div>
-                  <strong>Meal Attendance Regressor ($\hat{N}$)</strong>
-                  <p class="step-detail">Predicts student turnout using day of week, weather, exam calendar, and semester phase.</p>
-                </div>
-              </div>
-              <div class="step-arrow">↓</div>
-              <div class="step-card">
-                <div class="step-badge">STAGE 2</div>
-                <div>
-                  <strong>Dish Consumption & Safety Buffer ($\hat{Q}^*$)</strong>
-                  <p class="step-detail">$\hat{Q}^*_{dish} = \hat{N} \cdot \bar{c}_{dish} + z_{0.85} \cdot \hat{\sigma}_\epsilon$</p>
-                </div>
-              </div>
-              <div class="step-arrow">↓</div>
-              <div class="step-card step-success">
-                <div class="step-badge badge-green">OUTPUT</div>
-                <div>
-                  <strong>Chef Prep Batch Work Order</strong>
-                  <p class="step-detail">Actionable pot weights for head cook with raw ingredient checklists.</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="panel-card table-panel" style="margin-top: 1.5rem;">
-          <div class="panel-header">
-            <h3 class="panel-title">Statistical Benchmarks & Model Evaluation Metrics</h3>
-          </div>
-          <div class="table-responsive">
-            <table class="modern-table">
-              <thead>
-                <tr>
-                  <th>Model Architecture</th>
-                  <th>MAE (kg)</th>
-                  <th>RMSE (kg)</th>
-                  <th>Food Waste Rate (%)</th>
-                  <th>Stockout Incidents</th>
-                  <th>Annual Cost Saved (₹)</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td><strong>Traditional Kitchen Cook (Baseline)</strong></td>
-                  <td>8.45</td>
-                  <td>11.20</td>
-                  <td>21.8%</td>
-                  <td>92 (1.4%)</td>
-                  <td>₹0 (Baseline)</td>
-                </tr>
-                <tr>
-                  <td><strong>7-Day Moving Average Baseline</strong></td>
-                  <td>4.12</td>
-                  <td>5.85</td>
-                  <td>12.4%</td>
-                  <td>48 (0.7%)</td>
-                  <td>₹28.4 Lakhs</td>
-                </tr>
-                <tr>
-                  <td><strong>Linear ElasticNet with Calendar Features</strong></td>
-                  <td>2.65</td>
-                  <td>3.42</td>
-                  <td>6.8%</td>
-                  <td>28 (0.4%)</td>
-                  <td>₹49.2 Lakhs</td>
-                </tr>
-                <tr class="table-row-highlight">
-                  <td><strong>Quantile Gradient Boosting (q = 0.85, Annapurna AI)</strong></td>
-                  <td><strong>1.85</strong></td>
-                  <td><strong>2.34</strong></td>
-                  <td><strong>3.4%</strong></td>
-                  <td><strong>2 (< 0.1%)</strong></td>
-                  <td><strong>₹62.4 Lakhs</strong></td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
     </main>
 
     <!-- FOOTER -->
     <footer class="app-footer">
       <div class="footer-container">
-        <span>Annapurna AI — Enterprise Food Waste & Cost Optimizer. Built for Institutional Caterers & Hostel Messes.</span>
-        <span class="footer-meta">Dataset: 6,600 records | Python 3.9+ ML Engine | License: MIT</span>
+        <span>Annapurna AI — Institutional Food Waste & Cost Optimizer. Built for Hostel Mess & PG Kitchens.</span>
+        <span class="footer-meta">Real-Time Kitchen Support System | Version 2.4 | License: MIT</span>
       </div>
     </footer>
 
